@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import tkinter as tk
@@ -10,6 +11,19 @@ from models.problem import Problem, VALID_OBJECTIVES
 OP_RE = re.compile(r"^\s*M?(\d+)\s*:\s*(\d+)\s*$", re.IGNORECASE)
 EX_RE = re.compile(r"^\s*M?(\d+)\s+(\d+)\s*$", re.IGNORECASE)  
 
+PRESET_FILENAME = "sample_problems.json"
+
+
+def find_preset_file():
+    """Looks for sample_problems.json in data/, next to this file, or in the project root."""
+    here = os.path.dirname(os.path.abspath(__file__))   # .../gui
+    root = os.path.dirname(here)                         # project root
+    for folder in (os.path.join(root, "data"), here, root,
+                   os.path.join(root, "instances"), os.getcwd()):
+        path = os.path.join(folder, PRESET_FILENAME)
+        if os.path.isfile(path):
+            return path
+    return None
 
 def parse_ops(text):
     """'M0:3 → M1:2' -> [('M0', 3), ('M1', 2)]. Raises ValueError on bad text."""
@@ -151,7 +165,8 @@ class InstancePage(ttk.Frame):
         row = ttk.Frame(left)
         row.pack(anchor="w")
         ttk.Button(row, text="+ Add Job", command=self.add_job).pack(side="left", padx=(0, 6))
-        ttk.Button(row, text="Remove Selected", command=self.remove_selected).pack(side="left")
+        ttk.Button(row, text="Remove Selected", command=self.remove_selected).pack(side="left", padx=(0, 6))
+        ttk.Button(row, text="Clear All", command=self.clear_all).pack(side="left")
         ttk.Label(left, text="Double-click a row to edit its operations",
                   foreground="#555").pack(anchor="w", pady=(4, 0))
 
@@ -170,11 +185,26 @@ class InstancePage(ttk.Frame):
         box.pack(fill="x", pady=8)
         ttk.Button(box, text="Upload Example", command=self.upload_example).pack(anchor="w")
 
+        # ---- NEW: separate Preset Problem box ----
+        preset_box = ttk.LabelFrame(right, text="Preset Problem", padding=8)
+        preset_box.pack(fill="x", pady=(0, 8))
+        self.preset_var = tk.StringVar()
+        names = self._preset_names()
+        self.preset_box = ttk.Combobox(preset_box, textvariable=self.preset_var, values=names,
+                                       state="readonly", width=22)
+        if names:
+            self.preset_box.current(0)      # first preset (Small (3 jobs)) is the default
+        self.preset_box.pack(anchor="w", pady=(0, 6))
+        ttk.Button(preset_box, text="Load Preset Problem",
+                   command=self.load_preset).pack(anchor="w")
+
         bottom = ttk.Frame(self)
         bottom.pack(fill="x", pady=(10, 0))
         ttk.Button(bottom, text="Validate", command=self.validate).pack(side="left")
         ttk.Button(bottom, text="Next: Algorithms →", command=self.next_clicked).pack(side="right")
         ttk.Label(self, textvariable=self.status).pack(anchor="w", pady=(6, 0))
+
+        
 
     def _spin(self, parent, label, var, lo, hi):
         f = ttk.Frame(parent)
@@ -199,6 +229,15 @@ class InstancePage(ttk.Frame):
         for iid in self.tree.selection():
             self.tree.delete(iid)
         self._renumber()
+
+    def clear_all(self):
+        if not self.tree.get_children():
+            return
+        if not messagebox.askyesno("Clear All", "Remove all jobs from the table?"):
+            return
+        self.tree.delete(*self.tree.get_children())
+        self.problem = None
+        self.status.set("All jobs removed. Add jobs or load a preset.")
 
     def edit_selected(self):
         """Opens the simple form for the selected job. Returns True if it was saved."""
@@ -249,6 +288,68 @@ class InstancePage(ttk.Frame):
         n = max(int(m[1:]) for ops in rows for m, _ in ops) + 1
         self._fill(rows, n)
         self.status.set(f"Loaded {os.path.basename(path)}. Press Validate.")
+
+            # ---------- preset problems ----------
+    def _read_presets(self):
+        """Returns the dict from sample_problems.json, or raises OSError/ValueError."""
+        path = find_preset_file()
+        if path is None:
+            raise OSError(f"{PRESET_FILENAME} was not found.")
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or not data:
+            raise ValueError(f"{PRESET_FILENAME} must contain at least one problem.")
+        return data
+
+    def _preset_names(self):
+        try:
+            return list(self._read_presets().keys())
+        except (OSError, ValueError):
+            return []
+
+    @staticmethod
+    def _machine_name(m):
+        """Accepts 'M0', 'm0', '0' or 0 and returns 'M0'."""
+        text = str(m).strip().upper().lstrip("M")
+        return f"M{int(text)}"
+
+    def load_preset(self):
+        try:
+            presets = self._read_presets()
+        except (OSError, ValueError) as e:      # json.JSONDecodeError is a ValueError
+            messagebox.showerror("Load Preset Problem", str(e))
+            return
+
+        name = self.preset_var.get() or next(iter(presets))
+        data = presets.get(name)
+        if data is None:
+            messagebox.showerror("Load Preset Problem", f"Preset '{name}' not found.")
+            return
+
+        try:
+            rows = []
+            for job in data["jobs"]:
+                ops_raw = job["operations"] if isinstance(job, dict) else job
+                ops = [(self._machine_name(m), int(d)) for m, d in ops_raw]
+                if not ops:
+                    raise ValueError("a job has no operations")
+                rows.append(ops)
+            if not rows:
+                raise ValueError("the preset has no jobs")
+        except (KeyError, TypeError, ValueError) as e:
+            messagebox.showerror("Load Preset Problem", f"Bad preset '{name}': {e}")
+            return
+
+        needed = max(int(m[1:]) for ops in rows for m, _ in ops) + 1
+        n = max(int(data.get("num_machines", needed)), needed)
+
+        self._fill(rows, n)                      # fills the table + number of machines
+        self.capacity_var.set(int(data.get("capacity", 1)))
+        objective = data.get("objective", "makespan")
+        if objective in VALID_OBJECTIVES:
+            self.objective_var.set(objective)
+
+        self.status.set(f"Loaded preset '{name}'. Press Validate.")
 
     # ---------- build + validate ----------
     def _collect(self):
