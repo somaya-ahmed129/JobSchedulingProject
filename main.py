@@ -1,44 +1,33 @@
 import tkinter as tk
 from tkinter import ttk
+
 from gui.input_frame import InstancePage
 from gui.algorithm_frame import AlgorithmsPage
+from gui.runners import RUNNERS
 
 root = tk.Tk()
 root.title("Job Scheduling Solver")
-root.geometry("950x600")
+root.geometry("760x520")
 
-notebook = ttk.Notebook(root)
-notebook.pack(fill="both", expand=True)
-
-tab_instance = ttk.Frame(notebook)
-tab_algorithms = ttk.Frame(notebook)
-tab_results = ttk.Frame(notebook)
-
-notebook.add(tab_instance, text="Instance")
-notebook.add(tab_algorithms, text="Algorithms")
-notebook.add(tab_results, text="Results")
+tabs = ttk.Notebook(root)          # the bar that holds the tabs
+tabs.pack(fill="both", expand=True)
 
 
-def show_tab(index):
-  notebook.select(index)
+def go_to_results(results):        # for now it only prints; the Results page comes later
+    print(results)
 
 
-def go_to_results(results):
-  show_tab(2)
-  print("Results:", results)
+algo_page = AlgorithmsPage(tabs, runners=RUNNERS, on_done=go_to_results)
 
 
-# مؤقتاً لحد ما زمايلك يربطوا الدوال الحقيقية
-runners = {}
+def go_to_algorithms(problem):     # runs when the user presses Next on the Instance page
+    algo_page.set_problem(problem)
+    tabs.select(1)                 # switch to the second tab
 
-algo_page = AlgorithmsPage(
-    tab_algorithms, runners=runners, on_done=go_to_results
-)
-algo_page.pack(fill="both", expand=True)
 
-instance_page = InstancePage(
-    tab_instance, on_next=lambda p: (algo_page.set_problem(p), show_tab(1))
-)
-instance_page.pack(fill="both", expand=True)
+instance_page = InstancePage(tabs, on_next=go_to_algorithms)
+
+tabs.add(instance_page, text="1. Instance")
+tabs.add(algo_page, text="2. Algorithms")
 
 root.mainloop()

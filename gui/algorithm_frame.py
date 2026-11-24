@@ -1,3 +1,17 @@
+"""Algorithms page (tab 2): choose the algorithms, set their parameters, press Run.
+
+This page does NOT import any algorithm. The main program gives it a dict of runners:
+    runners = {"Backtracking": f1, "Genetic Algorithm": f2, "Memetic Algorithm": f3}
+and every runner must have the same signature:
+    runner(problem, params, progress_cb, stop_event) -> result
+        problem      : models.problem.Problem (from the Instance page)
+        params       : dict of this page's values (keys listed in _collect below)
+        progress_cb  : call progress_cb(current, total) now and then (generation 124 of 200)
+        stop_event   : threading.Event; set when the user presses Stop (runners.py checks it)
+    A runner returns None if it was stopped before it had a result; the page just skips it.
+Each runner runs in a separate thread, so the window never freezes.
+When everything finishes, on_done(results) is called with {algorithm name: result}.
+"""
 import queue
 import threading
 import tkinter as tk
@@ -19,9 +33,7 @@ class AlgorithmsPage(ttk.Frame):
         self._errors = []
         self.enabled = {n: tk.BooleanVar(value=True) for n in ALGOS}
         self.v = {                      # every entry/checkbox value on the page
-            "bt_time": tk.StringVar(value="60"),
-            "bt_prune": tk.BooleanVar(value=True),
-            "bt_sym": tk.BooleanVar(value=False),
+            "bt_max": tk.StringVar(value="100000"),   # empty = no limit
             "ga_pop": tk.StringVar(value="100"),
             "ga_gen": tk.StringVar(value="200"),
             "ga_cx": tk.StringVar(value="0.9"),
@@ -41,7 +53,7 @@ class AlgorithmsPage(ttk.Frame):
         """Called by main when the Instance page sends a validated Problem."""
         self.problem = problem
 
-    #layout 
+    # ---------- layout ----------
     def _build(self):
         style = ttk.Style()
         style.configure("Bold.TCheckbutton", font=("Segoe UI", 10, "bold"))
@@ -50,9 +62,8 @@ class AlgorithmsPage(ttk.Frame):
         cols.pack(fill="both", expand=True)
 
         box = self._column(cols, "Backtracking")
-        self._entry(box, "Time limit (s)", "bt_time")
-        ttk.Checkbutton(box, text="Pruning (B&B)", variable=self.v["bt_prune"]).pack(anchor="w", pady=2)
-        ttk.Checkbutton(box, text="Symmetry breaking", variable=self.v["bt_sym"]).pack(anchor="w", pady=2)
+        self._entry(box, "Max states", "bt_max")
+        ttk.Label(box, text="Empty = no limit", foreground="#555").pack(anchor="w")
 
         box = self._column(cols, "Genetic Algorithm")
         self._entry(box, "Population", "ga_pop")
@@ -63,7 +74,7 @@ class AlgorithmsPage(ttk.Frame):
         f.pack(fill="x", pady=3)
         ttk.Label(f, text="Selection").pack(side="left")
         ttk.Combobox(f, textvariable=self.v["ga_sel"], state="readonly", width=10,
-                     values=["Tournament", "Roulette", "Rank"]).pack(side="right")
+                     values=["Tournament", "Roulette"]).pack(side="right")
 
         box = self._column(cols, "Memetic Algorithm")
         self._entry(box, "Population", "ma_pop")
@@ -97,7 +108,7 @@ class AlgorithmsPage(ttk.Frame):
         ttk.Label(f, text=label).pack(side="left")
         ttk.Entry(f, textvariable=self.v[key], width=10).pack(side="right")
 
-    #read + check the parameters 
+    # ---------- read + check the parameters ----------
     def _collect(self):
         """Returns ({algorithm name: params dict} for the ticked algorithms, errors)."""
         errors = []
@@ -115,11 +126,10 @@ class AlgorithmsPage(ttk.Frame):
 
         selected = {}
         if self.enabled["Backtracking"].get():
-            selected["Backtracking"] = {
-                "time_limit": num("bt_time", "Backtracking time limit", float, 1),
-                "pruning": self.v["bt_prune"].get(),
-                "symmetry_breaking": self.v["bt_sym"].get(),
-            }
+            max_states = None                      # empty = no limit
+            if self.v["bt_max"].get().strip():
+                max_states = num("bt_max", "Backtracking max states", int, 1)
+            selected["Backtracking"] = {"max_states": max_states}
         if self.enabled["Genetic Algorithm"].get():
             selected["Genetic Algorithm"] = {
                 "population_size": num("ga_pop", "GA population", int, 2),
@@ -149,7 +159,7 @@ class AlgorithmsPage(ttk.Frame):
             errors.append("Tick at least one algorithm.")
         return selected, errors
 
-    # run / stop
+    # ---------- run / stop ----------
     def run(self):
         if self.worker and self.worker.is_alive():
             return
@@ -187,8 +197,11 @@ class AlgorithmsPage(ttk.Frame):
             def cb(cur, tot, name=name, i=i):
                 self.queue.put(("progress", name, i, cur, tot))
 
+            self.queue.put(("progress", name, i, 0, 1))   # shows "Running: <name>" at once
             try:
-                results[name] = self.runners[name](self.problem, params, cb, self.stop_event)
+                result = self.runners[name](self.problem, params, cb, self.stop_event)
+                if result is not None:             # None = stopped before it had a result
+                    results[name] = result
             except Exception as e:  # a crashing algorithm must not kill the page
                 self.queue.put(("error", name, str(e)))
         self.queue.put(("finished", results, self.stop_event.is_set()))
@@ -203,7 +216,7 @@ class AlgorithmsPage(ttk.Frame):
                     pct = (i + cur / max(tot, 1)) / self._total * 100
                     self.progress["value"] = pct
                     self.percent.set(f"{int(pct)}%")
-                    self.status.set(f"Running: {name}, step {cur} / {tot}")
+                    self.status.set(f"Running: {name}" + (f", step {cur} / {tot}" if tot > 1 else ""))
                 elif msg[0] == "error":
                     self._errors.append(f"{msg[1]}: {msg[2]}")
                 elif msg[0] == "finished":

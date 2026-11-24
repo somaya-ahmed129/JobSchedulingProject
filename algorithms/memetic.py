@@ -10,8 +10,8 @@ class MemeticAlgorithm(GeneticAlgorithm):
     local_search_percent: float= 20.0
 
 
-    def __post__init__(self):
-        super().__post__init__()
+    def __post_init__(self):
+        super().__post_init__()
 
         if self.local_search_steps <0:
             raise ValueError("Invalid local search steps.")

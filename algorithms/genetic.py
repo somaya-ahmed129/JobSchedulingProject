@@ -28,6 +28,11 @@ class GeneticAlgorithm:
 
     on_generation: Callable[[int, int, float], None] | None = None
 
+    # ADDED: "tournament" (the original behaviour) or "roulette"
+    selection_method: str = "tournament"
+    # ADDED: the GUI passes a function that returns True when the user pressed Stop
+    should_stop: Callable[[], bool] | None = None
+
     best_chromosome: Chromosome = field(default_factory=list, init=False)
     best_fitness: float = field(default=0.0, init=False)
     best_makespan: int | None = field(default=None, init=False)
@@ -37,6 +42,8 @@ class GeneticAlgorithm:
     evaluations: int = field(default=0, init=False)
     runtime: float = field(default=0.0, init=False)
     is_valid: bool = field(default=False, init=False)
+    # ADDED: True if the run ended early because of Stop (the best-so-far is still returned)
+    stopped: bool = field(default=False, init=False)
 
     def __post_init__(self) -> None:
         if self.population_size < 2:
@@ -51,6 +58,9 @@ class GeneticAlgorithm:
             raise ValueError("Tournament size must be between 1 and population size.")
         if not 0 <= self.elitism_count < self.population_size:
             raise ValueError("Invalid elitism count.")
+        # ADDED: check the new selection_method option
+        if self.selection_method not in ("tournament", "roulette"):
+            raise ValueError("Selection method must be 'tournament' or 'roulette'.")
         self.rng = random.Random(self.random_seed)
 
 
@@ -66,9 +76,20 @@ class GeneticAlgorithm:
         return [self.create_individual() for _ in range(self.population_size)]
 
 
+    # MODIFIED: selection() now picks tournament or roulette according to selection_method
     def selection(self, population: list[Individual]) -> Individual:
+        if self.selection_method == "roulette":
+            return self.roulette_selection(population)
         candidates = self.rng.sample(population, self.tournament_size)
         return max(candidates, key=lambda ind: ind.fitness)
+
+    # ADDED: roulette wheel. Chance of being picked grows with fitness.
+    # Fitness is shifted by the lowest one so the weights are never negative
+    # (the worst individual gets almost no chance; if all are equal, it is uniform).
+    def roulette_selection(self, population: list[Individual]) -> Individual:
+        lowest = min(ind.fitness for ind in population)
+        weights = [ind.fitness - lowest + 1e-9 for ind in population]
+        return self.rng.choices(population, weights=weights, k=1)[0]
 
     def crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
 
@@ -122,6 +143,7 @@ class GeneticAlgorithm:
         self.evaluations = 0
         self.runtime = 0.0
         self.is_valid = False
+        self.stopped = False  # ADDED
 
         try:
             population = self.initialize_population()
@@ -150,6 +172,11 @@ class GeneticAlgorithm:
                     best = current_best
 
                 self.record(generation, population, best)
+
+                # ADDED: Stop button. Leave the loop; the best-so-far is saved below as usual.
+                if self.should_stop is not None and self.should_stop():
+                    self.stopped = True
+                    break
 
             self.best_chromosome = list(best.chromosome)
             self.best_fitness = best.fitness
