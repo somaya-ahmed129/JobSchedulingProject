@@ -1,17 +1,3 @@
-"""Algorithms page (tab 2): choose the algorithms, set their parameters, press Run.
-
-This page does NOT import any algorithm. The main program gives it a dict of runners:
-    runners = {"Backtracking": f1, "Genetic Algorithm": f2, "Memetic Algorithm": f3}
-and every runner must have the same signature:
-    runner(problem, params, progress_cb, stop_event) -> result
-        problem      : models.problem.Problem (from the Instance page)
-        params       : dict of this page's values (keys listed in _collect below)
-        progress_cb  : call progress_cb(current, total) now and then (generation 124 of 200)
-        stop_event   : threading.Event; set when the user presses Stop (runners.py checks it)
-    A runner returns None if it was stopped before it had a result; the page just skips it.
-Each runner runs in a separate thread, so the window never freezes.
-When everything finishes, on_done(results) is called with {algorithm name: result}.
-"""
 import queue
 import threading
 import tkinter as tk
@@ -29,6 +15,7 @@ class AlgorithmsPage(ttk.Frame):
         self.queue = queue.Queue()      # messages from the worker thread to the GUI
         self.stop_event = threading.Event()
         self.worker = None
+        self.last_params = {}           # ADDED: params of the last run (the Compare page needs them)
         self._total = 1                 # number of selected algorithms in the current run
         self._errors = []
         self.enabled = {n: tk.BooleanVar(value=True) for n in ALGOS}
@@ -53,7 +40,7 @@ class AlgorithmsPage(ttk.Frame):
         """Called by main when the Instance page sends a validated Problem."""
         self.problem = problem
 
-    # ---------- layout ----------
+    #layout 
     def _build(self):
         style = ttk.Style()
         style.configure("Bold.TCheckbutton", font=("Segoe UI", 10, "bold"))
@@ -108,7 +95,7 @@ class AlgorithmsPage(ttk.Frame):
         ttk.Label(f, text=label).pack(side="left")
         ttk.Entry(f, textvariable=self.v[key], width=10).pack(side="right")
 
-    # ---------- read + check the parameters ----------
+    # read + check the parameters 
     def _collect(self):
         """Returns ({algorithm name: params dict} for the ticked algorithms, errors)."""
         errors = []
@@ -159,7 +146,7 @@ class AlgorithmsPage(ttk.Frame):
             errors.append("Tick at least one algorithm.")
         return selected, errors
 
-    # ---------- run / stop ----------
+    #  run / stop
     def run(self):
         if self.worker and self.worker.is_alive():
             return
@@ -175,6 +162,7 @@ class AlgorithmsPage(ttk.Frame):
             return
         self.stop_event.clear()
         self._errors = []
+        self.last_params = selected      # ADDED
         self._total = len(selected)
         self.progress["value"] = 0
         self.percent.set("0%")

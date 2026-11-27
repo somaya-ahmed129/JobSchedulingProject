@@ -185,7 +185,7 @@ class InstancePage(ttk.Frame):
         box.pack(fill="x", pady=8)
         ttk.Button(box, text="Upload Example", command=self.upload_example).pack(anchor="w")
 
-        # ---- NEW: separate Preset Problem box ----
+        # NEW: separate Preset Problem box 
         preset_box = ttk.LabelFrame(right, text="Preset Problem", padding=8)
         preset_box.pack(fill="x", pady=(0, 8))
         self.preset_var = tk.StringVar()
@@ -267,7 +267,7 @@ class InstancePage(ttk.Frame):
         self._renumber()
         self.machines_var.set(num_machines)
 
-    # ---------- upload example ----------
+    # upload example 
     def upload_example(self):
         path = filedialog.askopenfilename(
             title="Choose an Example file",
@@ -289,7 +289,7 @@ class InstancePage(ttk.Frame):
         self._fill(rows, n)
         self.status.set(f"Loaded {os.path.basename(path)}. Press Validate.")
 
-            # ---------- preset problems ----------
+            #  preset problems 
     def _read_presets(self):
         """Returns the dict from sample_problems.json, or raises OSError/ValueError."""
         path = find_preset_file()
@@ -351,7 +351,7 @@ class InstancePage(ttk.Frame):
 
         self.status.set(f"Loaded preset '{name}'. Press Validate.")
 
-    # ---------- build + validate ----------
+    #  build + validate 
     def _collect(self):
         """Returns (Problem or None, list_of_error_strings)."""
         try:
