@@ -1,9 +1,24 @@
+"""Algorithms page (tab 2): choose the algorithms, set their parameters, press Run.
+
+This page does NOT import any algorithm. The main program gives it a dict of runners:
+    runners = {"Backtracking": f1, "Genetic Algorithm": f2, "Memetic Algorithm": f3}
+and every runner must have the same signature:
+    runner(problem, params, progress_cb, stop_event) -> result
+        problem      : models.problem.Problem (from the Instance page)
+        params       : dict of this page's values (keys listed in _collect below)
+        progress_cb  : call progress_cb(current, total) now and then (generation 124 of 200)
+        stop_event   : threading.Event; set when the user presses Stop (runners.py checks it)
+    A runner returns None if it was stopped before it had a result; the page just skips it.
+Each runner runs in a separate thread, so the window never freezes.
+When everything finishes, on_done(results) is called with {algorithm name: result}.
+"""
 import queue
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
 ALGOS = ("Backtracking", "Genetic Algorithm", "Memetic Algorithm")
+CROSSOVER_TYPES = ["POX", "PPX", "Two-point"]   # ADDED: choices of the GA Crossover type dropdown
 
 
 class AlgorithmsPage(ttk.Frame):
@@ -26,6 +41,7 @@ class AlgorithmsPage(ttk.Frame):
             "ga_cx": tk.StringVar(value="0.9"),
             "ga_mut": tk.StringVar(value="0.05"),
             "ga_sel": tk.StringVar(value="Tournament"),
+            "ga_cxm": tk.StringVar(value="POX"),             # ADDED
             "ma_pop": tk.StringVar(value="100"),
             "ma_gen": tk.StringVar(value="100"),
             "ma_cxmut": tk.StringVar(value="0.9 / 0.05"),
@@ -40,7 +56,7 @@ class AlgorithmsPage(ttk.Frame):
         """Called by main when the Instance page sends a validated Problem."""
         self.problem = problem
 
-    #layout 
+    # ---------- layout ----------
     def _build(self):
         style = ttk.Style()
         style.configure("Bold.TCheckbutton", font=("Segoe UI", 10, "bold"))
@@ -57,6 +73,7 @@ class AlgorithmsPage(ttk.Frame):
         self._entry(box, "Generations", "ga_gen")
         self._entry(box, "Crossover rate", "ga_cx")
         self._entry(box, "Mutation rate", "ga_mut")
+        self._combo(box, "Crossover type", "ga_cxm", CROSSOVER_TYPES)   # ADDED
         f = ttk.Frame(box)
         f.pack(fill="x", pady=3)
         ttk.Label(f, text="Selection").pack(side="left")
@@ -95,7 +112,14 @@ class AlgorithmsPage(ttk.Frame):
         ttk.Label(f, text=label).pack(side="left")
         ttk.Entry(f, textvariable=self.v[key], width=10).pack(side="right")
 
-    # read + check the parameters 
+    def _combo(self, parent, label, key, values):      # ADDED: label + dropdown
+        f = ttk.Frame(parent)
+        f.pack(fill="x", pady=3)
+        ttk.Label(f, text=label).pack(side="left")
+        ttk.Combobox(f, textvariable=self.v[key], state="readonly", width=10,
+                     values=values).pack(side="right")
+
+    # ---------- read + check the parameters ----------
     def _collect(self):
         """Returns ({algorithm name: params dict} for the ticked algorithms, errors)."""
         errors = []
@@ -124,6 +148,7 @@ class AlgorithmsPage(ttk.Frame):
                 "crossover_rate": num("ga_cx", "GA crossover rate", float, 0, 1),
                 "mutation_rate": num("ga_mut", "GA mutation rate", float, 0, 1),
                 "selection": self.v["ga_sel"].get(),
+                "crossover": self.v["ga_cxm"].get(),          # ADDED
             }
         if self.enabled["Memetic Algorithm"].get():
             cx = mut = None
@@ -146,7 +171,7 @@ class AlgorithmsPage(ttk.Frame):
             errors.append("Tick at least one algorithm.")
         return selected, errors
 
-    #  run / stop
+    # ---------- run / stop ----------
     def run(self):
         if self.worker and self.worker.is_alive():
             return

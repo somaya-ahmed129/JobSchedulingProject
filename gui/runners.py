@@ -1,8 +1,26 @@
+"""Connects the Algorithms page to the real solvers in algorithms/.
+
+main gives the page:  AlgorithmsPage(parent, runners=RUNNERS, on_done=...)
+Each runner turns the page's params into the solver's constructor arguments, runs
+solve(), and returns a result dict (shape below is a proposal: agree on it with the
+people building the Results and Compare pages).
+
+How Stop works:
+  GA / MA : the solver has a should_stop hook (checked after every generation). When the
+            user presses Stop the solver leaves its loop and returns its best-so-far
+            (result["stopped"] is True).
+  Backtracking : the solver has no hook, so Stop only prevents the next algorithm from
+            starting. Use Max states to keep it short.
+"""
 import time
 
 from algorithms.backtracking import BacktrackingSolver   # file name assumed
 from algorithms.genetic import GeneticAlgorithm
 from algorithms.memetic import MemeticAlgorithm           # file name assumed
+
+
+# ADDED: names shown in the Crossover type dropdown -> names used by the GA code
+CROSSOVER_METHODS = {"POX": "pox", "PPX": "ppx", "Two-point": "two_point"}
 
 
 def _result(solver, schedule, runtime, **extra):
@@ -32,6 +50,7 @@ def _run_genetic(cls, problem, params, progress_cb, stop_event, **extra_args):
                  crossover_rate=params["crossover_rate"],
                  mutation_rate=params["mutation_rate"],
                  selection_method=params.get("selection", "Tournament").lower(),
+                 crossover_method=CROSSOVER_METHODS[params.get("crossover", "POX")],   # ADDED
                  on_generation=on_generation,
                  should_stop=stop_event.is_set,
                  **extra_args)

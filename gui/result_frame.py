@@ -1,10 +1,18 @@
+"""Results page (tab 3): shows one algorithm's schedule as a Gantt chart plus its numbers.
+
+main calls  set_results(problem, results)  when the Algorithms page finishes:
+    problem : models.problem.Problem
+    results : {algorithm name: result dict from gui/runners.py}
+Used keys of a result: schedule, makespan, runtime, is_valid, stopped (optional).
+"""
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
-from matplotlib.figure import Figure
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-
+from gui.scrollable_figure import ScrollableFigure     # MODIFIED: chart can scroll sideways
 from visualization.gantt_chart import draw_gantt, draw_message
+
+PX_PER_UNIT = 4         # ADDED: chart width per time unit; wider charts get a scrollbar
+LABEL_SPACE = 110       # ADDED: extra pixels for the machine names on the left
 
 
 def utilization(problem, schedule, makespan):
@@ -29,7 +37,7 @@ class ResultsFrame(ttk.Frame):
         self.status = tk.StringVar(value="No results yet. Run an algorithm first.")
         self._build()
 
-    # layout 
+    # ---------- layout ----------
     def _build(self):
         ttk.Style().configure("Bold.TLabel", font=("Segoe UI", 9, "bold"))
 
@@ -51,13 +59,14 @@ class ResultsFrame(ttk.Frame):
         ttk.Button(bar, text="Export PNG", command=self.export_png).pack(side="left")
         ttk.Button(bar, text="Compare all →", command=self._compare).pack(side="right")
 
-        self.fig = Figure(figsize=(7.4, 3.6), dpi=100, layout="tight")
+        # MODIFIED: the chart sits in a scrollable area instead of a fixed-size canvas
+        self.chart = ScrollableFigure(self)
+        self.chart.pack(fill="both", expand=True, pady=(8, 0))
+        self.fig = self.chart.fig
         self.ax = self.fig.add_subplot(111)
         draw_message(self.ax, "No schedule to show yet")
-        self.canvas = FigureCanvasTkAgg(self.fig, master=self)
-        self.canvas.get_tk_widget().pack(fill="both", expand=True, pady=(8, 0))
 
-    #  data in 
+    # ---------- data in ----------
     def set_results(self, problem, results):
         """Called by main with the finished runs. Shows the first algorithm."""
         self.problem = problem
@@ -78,9 +87,12 @@ class ResultsFrame(ttk.Frame):
             self.runtime_var.set(f"{result.get('runtime', 0):.2f} s")
             self.util_var.set("-")
             self.status.set("No schedule found.")
+            self.chart.set_content_width(0)
         else:
             draw_gantt(self.ax, self.problem, schedule)
             makespan = result["makespan"]
+            # ADDED: natural width for the chart; if it is wider than the window, a scrollbar appears
+            self.chart.set_content_width(makespan * PX_PER_UNIT + LABEL_SPACE)
             self.makespan_var.set(str(makespan))
             self.runtime_var.set(f"{result['runtime']:.2f} s")
             self.util_var.set(f"{utilization(self.problem, schedule, makespan):.0f}%")
@@ -91,9 +103,9 @@ class ResultsFrame(ttk.Frame):
             if result.get("stopped"):
                 text += " - stopped early, best found so far"
             self.status.set(text)
-        self.canvas.draw_idle()
+        self.chart.draw()
 
-    # buttons 
+    # ---------- buttons ----------
     def export_png(self):
         if not self.results:
             messagebox.showinfo("Export PNG", "There is no chart to export yet.")

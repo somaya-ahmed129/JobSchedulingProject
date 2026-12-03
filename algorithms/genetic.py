@@ -1,5 +1,6 @@
 import random
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -32,6 +33,8 @@ class GeneticAlgorithm:
     selection_method: str = "tournament"
     # ADDED: the GUI passes a function that returns True when the user pressed Stop
     should_stop: Callable[[], bool] | None = None
+    # ADDED: crossover type: "pox" (the original one), "ppx" or "two_point"
+    crossover_method: str = "pox"
 
     best_chromosome: Chromosome = field(default_factory=list, init=False)
     best_fitness: float = field(default=0.0, init=False)
@@ -61,6 +64,9 @@ class GeneticAlgorithm:
         # ADDED: check the new selection_method option
         if self.selection_method not in ("tournament", "roulette"):
             raise ValueError("Selection method must be 'tournament' or 'roulette'.")
+        # ADDED: check the new crossover_method option
+        if self.crossover_method not in ("pox", "ppx", "two_point"):
+            raise ValueError("Crossover method must be 'pox', 'ppx' or 'two_point'.")
         self.rng = random.Random(self.random_seed)
 
 
@@ -91,15 +97,69 @@ class GeneticAlgorithm:
         weights = [ind.fitness - lowest + 1e-9 for ind in population]
         return self.rng.choices(population, weights=weights, k=1)[0]
 
+    # MODIFIED: crossover() now uses the method chosen in crossover_method.
+    # The rate check is the same as before and applies to every method.
     def crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
 
         num_jobs = len(self.problem.jobs)
         if num_jobs < 2 or self.rng.random() > self.crossover_rate:
             return parent1.copy()
 
+        if self.crossover_method == "ppx":
+            return self.ppx_crossover(parent1, parent2)
+        if self.crossover_method == "two_point":
+            return self.two_point_crossover(parent1, parent2)
+        return self.pox_crossover(parent1, parent2)
+
+    # POX (Precedence Operation Crossover): the ORIGINAL crossover code, unchanged.
+    # Some jobs keep their positions from parent1; the rest are filled in parent2's order.
+    def pox_crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
+
+        num_jobs = len(self.problem.jobs)
         kept_jobs = set(self.rng.sample(range(num_jobs), self.rng.randint(1, num_jobs - 1)))
         filler = iter(g for g in parent2 if g not in kept_jobs)
         return [g if g in kept_jobs else next(filler) for g in parent1]
+
+    # ADDED: PPX (Precedence Preservative Crossover). The child is built one gene at a time:
+    # a coin decides which parent gives its first unused gene, and the same job's first
+    # unused gene is removed from the other parent. Each parent's relative order is kept,
+    # and the child always has every job the right number of times.
+    def ppx_crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
+        queues = [parent1.copy(), parent2.copy()]
+        child = []
+        for _ in range(len(parent1)):
+            source = self.rng.randint(0, 1)
+            gene = queues[source].pop(0)
+            queues[1 - source].remove(gene)
+            child.append(gene)
+        return child
+
+    # ADDED: two-point crossover with repair. The slice between two cut points is taken
+    # from parent2, the rest from parent1. That can give some jobs too many genes and
+    # others too few, so the extra genes outside the slice (left to right) are replaced
+    # by the missing ones (in random order).
+    def two_point_crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
+        n = len(parent1)
+        i, j = sorted(self.rng.sample(range(n), 2))
+        child = parent1[:i] + parent2[i : j + 1] + parent1[j + 1 :]
+
+        required = Counter(parent1)
+        counts = Counter(child)
+        missing = []
+        for gene in required:
+            missing += [gene] * (required[gene] - counts[gene])   # nothing if not missing
+        self.rng.shuffle(missing)
+
+        for idx in list(range(0, i)) + list(range(j + 1, n)):
+            if not missing:
+                break
+            gene = child[idx]
+            if counts[gene] > required[gene]:                      # this gene is in excess
+                counts[gene] -= 1
+                replacement = missing.pop()
+                child[idx] = replacement
+                counts[replacement] += 1
+        return child
 
     def mutation(self, chromosome: Chromosome) -> Chromosome:
         mutated = chromosome.copy()
