@@ -27,16 +27,14 @@ class MemeticAlgorithm(GeneticAlgorithm):
 
         for _ in range(self.local_search_steps):
             chromosome= current.chromosome.copy()
-            possible_swaps= [
-                (i,j)
-                for i in range(len(chromosome))
-                for j in range (i+1, len(chromosome))
-                if chromosome[i] != chromosome[j]
-            ]
-
-            if not possible_swaps:
-                break
-            i, j= self.rng.choice(possible_swaps)
+            # MODIFIED: the original built a list of ALL possible swaps (about 20,000 pairs
+            # for 200 genes) in every step just to pick one of them - this was the main
+            # reason the Memetic Algorithm was so slow.
+            # ADDED: pick two random positions directly. It is the same idea (a random
+            # swap between two different jobs) but costs almost nothing.
+            i, j= self.rng.sample(range(len(chromosome)), 2)
+            if chromosome[i] == chromosome[j]:   # ADDED: same job -> swap does nothing, skip this step
+                continue
             chromosome[i], chromosome[j]=(
                 chromosome[j], chromosome[i]
             )
