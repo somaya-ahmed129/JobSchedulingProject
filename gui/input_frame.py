@@ -69,6 +69,13 @@ def parse_example(text):
     return rows
 
 
+def read_known_optimum(text):
+    """ADDED: reads  '# best known makespan: 930 (optimal)'  from an Example file -> 930.
+    Returns None if the file has no such number (e.g. 'between 1323 and 1361')."""
+    m = re.search(r"^#.*best known makespan:\s*(\d+)", text, re.IGNORECASE | re.MULTILINE)
+    return int(m.group(1)) if m else None
+
+
 class OperationsDialog(tk.Toplevel):
    
     def __init__(self, parent, machines, ops=None):
@@ -144,6 +151,8 @@ class InstancePage(ttk.Frame):
         self.machines_var = tk.IntVar(value=3)
         self.capacity_var = tk.IntVar(value=1)
         self.objective_var = tk.StringVar(value="makespan")
+        self.optimum_var = tk.StringVar()   # ADDED: known optimum makespan (filled by Upload Example)
+        self.instance_name = "custom"       # ADDED: name of the loaded file / preset (shown on the charts)
         self.status = tk.StringVar(value="Press Upload Example to load the jobs.")
         self._build()
 
@@ -184,6 +193,10 @@ class InstancePage(ttk.Frame):
         box = ttk.LabelFrame(right, text="Example", padding=8)
         box.pack(fill="x", pady=8)
         ttk.Button(box, text="Upload Example", command=self.upload_example).pack(anchor="w")
+        f = ttk.Frame(box)                  # ADDED: known optimum row
+        f.pack(fill="x", pady=(6, 0))
+        ttk.Label(f, text="Known optimum").pack(side="left")
+        ttk.Entry(f, textvariable=self.optimum_var, width=8).pack(side="right")
 
         # NEW: separate Preset Problem box 
         preset_box = ttk.LabelFrame(right, text="Preset Problem", padding=8)
@@ -229,6 +242,7 @@ class InstancePage(ttk.Frame):
         for iid in self.tree.selection():
             self.tree.delete(iid)
         self._renumber()
+        self._forget_optimum()             # ADDED
 
     def clear_all(self):
         if not self.tree.get_children():
@@ -237,6 +251,7 @@ class InstancePage(ttk.Frame):
             return
         self.tree.delete(*self.tree.get_children())
         self.problem = None
+        self._forget_optimum()             # ADDED
         self.status.set("All jobs removed. Add jobs or load a preset.")
 
     def edit_selected(self):
@@ -258,6 +273,7 @@ class InstancePage(ttk.Frame):
         if dialog.result is None:
             return False
         self.tree.set(sel[0], "ops", format_ops(dialog.result))
+        self._forget_optimum()             # ADDED
         return True
 
     def _fill(self, rows, num_machines):
@@ -277,7 +293,8 @@ class InstancePage(ttk.Frame):
             return
         try:
             with open(path, encoding="utf-8") as f:
-                rows = parse_example(f.read())
+                text = f.read()
+            rows = parse_example(text)
         except (OSError, UnicodeDecodeError) as e:
             messagebox.showerror("Upload Example", f"Could not read the file:\n{e}")
             return
@@ -287,6 +304,9 @@ class InstancePage(ttk.Frame):
         # machines needed by the file (M0..Mk -> k+1); the user can still change it
         n = max(int(m[1:]) for ops in rows for m, _ in ops) + 1
         self._fill(rows, n)
+        optimum = read_known_optimum(text)                       # ADDED
+        self.optimum_var.set("" if optimum is None else str(optimum))
+        self.instance_name = os.path.splitext(os.path.basename(path))[0]
         self.status.set(f"Loaded {os.path.basename(path)}. Press Validate.")
 
             #  preset problems 
@@ -349,6 +369,9 @@ class InstancePage(ttk.Frame):
         if objective in VALID_OBJECTIVES:
             self.objective_var.set(objective)
 
+        optimum = data.get("known_optimum")                      # ADDED (optional key in the JSON)
+        self.optimum_var.set(str(optimum) if isinstance(optimum, int) and optimum > 0 else "")
+        self.instance_name = name
         self.status.set(f"Loaded preset '{name}'. Press Validate.")
 
     #  build + validate 
@@ -360,6 +383,9 @@ class InstancePage(ttk.Frame):
         except tk.TclError:
             return None, ["Machines and capacity must be numbers."]
         errors = []
+        optimum_text = self.optimum_var.get().strip()            # ADDED: check Known optimum
+        if optimum_text and (not optimum_text.isdigit() or int(optimum_text) < 1):
+            errors.append("Known optimum must be a whole number greater than 0 (or empty).")
         if n < 1:
             errors.append("Number of machines must be at least 1.")
         machines = [f"M{i}" for i in range(n)]
@@ -396,6 +422,16 @@ class InstancePage(ttk.Frame):
         except ValueError as e:
             return None, [str(e)]
         return problem, []
+
+    def get_known_optimum(self):
+        """ADDED: the Known optimum field as an int, or None if empty / not valid."""
+        text = self.optimum_var.get().strip()
+        return int(text) if text.isdigit() and int(text) > 0 else None
+
+    def _forget_optimum(self):
+        """ADDED: the jobs were edited, so the known optimum no longer applies."""
+        self.optimum_var.set("")
+        self.instance_name = "custom"
 
     def validate(self):
         problem, errors = self._collect()
