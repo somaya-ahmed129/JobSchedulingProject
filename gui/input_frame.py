@@ -69,10 +69,18 @@ def parse_example(text):
     return rows
 
 
+# ADDED: optimal makespans of the classic benchmarks (from JSPLIB instances.json). Used when
+# the loaded file has no "best known makespan" line, by the file name (ft10.txt -> ft10).
+KNOWN_OPTIMA = {"ft06": 55, "ft10": 930, "ft20": 1165, "la01": 666, "la02": 655, "la06": 926,
+                "la11": 1222, "la16": 945, "la21": 1046, "la26": 1218, "abz5": 1234,
+                "orb01": 1059, "swv01": 1407, "ta01": 1231}
+
+
 def read_known_optimum(text):
     """ADDED: reads  '# best known makespan: 930 (optimal)'  from an Example file -> 930.
     Returns None if the file has no such number (e.g. 'between 1323 and 1361')."""
-    m = re.search(r"^#.*best known makespan:\s*(\d+)", text, re.IGNORECASE | re.MULTILINE)
+    m = re.search(r"^#.*?(?:best known makespan|best known|optimum|optimal(?: makespan)?)\s*[:=]\s*(\d+)",
+                  text, re.IGNORECASE | re.MULTILINE)
     return int(m.group(1)) if m else None
 
 
@@ -304,9 +312,12 @@ class InstancePage(ttk.Frame):
         # machines needed by the file (M0..Mk -> k+1); the user can still change it
         n = max(int(m[1:]) for ops in rows for m, _ in ops) + 1
         self._fill(rows, n)
-        optimum = read_known_optimum(text)                       # ADDED
+        name = os.path.splitext(os.path.basename(path))[0]       # ADDED
+        optimum = read_known_optimum(text)                       # number written in the file...
+        if optimum is None:
+            optimum = KNOWN_OPTIMA.get(name.lower())             # ...or the built-in table
         self.optimum_var.set("" if optimum is None else str(optimum))
-        self.instance_name = os.path.splitext(os.path.basename(path))[0]
+        self.instance_name = name
         self.status.set(f"Loaded {os.path.basename(path)}. Press Validate.")
 
             #  preset problems 

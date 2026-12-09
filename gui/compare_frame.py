@@ -8,6 +8,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from evaluation.evaluator import (REPEATS, SHORT, STOCHASTIC, build_rows, export_csv,
                                   repeat_runs, summarize)
+from visualization.compare_charts import draw_gap_bars, draw_makespan_bars      # ADDED
 from visualization.convergence_chart import draw_convergence
 from visualization.gantt_chart import draw_side_by_side
 
@@ -20,6 +21,8 @@ class CompareFrame(ttk.Frame):
         self.results = {}
         self.params = {}
         self.rows = []
+        self.known_optimum = None       # ADDED: known optimum makespan of the instance (or None)
+        self.instance_name = "custom"   # ADDED: shown in the title of the chart window
         self.repeated = {}              # {algorithm name: statistics dict}
         self.queue = queue.Queue()      # messages from the worker thread
         self.stop_event = threading.Event()
@@ -40,14 +43,16 @@ class CompareFrame(ttk.Frame):
         ttk.Button(bar, text="Export CSV", command=self.export).pack(side="left")
         ttk.Button(bar, text="Show Gantt side by side",
                    command=self.show_gantts).pack(side="left", padx=6)
+        ttk.Button(bar, text="Show chart", command=self.show_chart).pack(side="left")   # ADDED
         self.repeat_btn = ttk.Button(bar, text=f"Run {REPEATS} times", command=self.run_repeats)
         self.repeat_btn.pack(side="right")
 
-        cols = ("algorithm", "makespan", "gap", "runtime", "evals")
+        cols = ("algorithm", "makespan", "gap", "gap_opt", "runtime", "evals")   # MODIFIED: + gap_opt
         self.tree = ttk.Treeview(self, columns=cols, show="headings", height=4)
-        for col, text, width in (("algorithm", "Algorithm", 260), ("makespan", "Makespan", 90),
-                                 ("gap", "Gap %", 80), ("runtime", "Runtime", 90),
-                                 ("evals", "Evaluations", 110)):
+        for col, text, width in (("algorithm", "Algorithm", 200), ("makespan", "Makespan", 80),
+                                 ("gap", "Gap vs best found %", 125),
+                                 ("gap_opt", "Gap vs optimum %", 115),
+                                 ("runtime", "Runtime", 80), ("evals", "Evaluations", 100)):
             self.tree.heading(col, text=text)
             self.tree.column(col, width=width, stretch=(col == "algorithm"))
         self.tree.pack(fill="x")
@@ -66,12 +71,14 @@ class CompareFrame(ttk.Frame):
         ttk.Label(side, textvariable=self.repeat_text, justify="left").pack(anchor="w", pady=4)
 
     # data in 
-    def set_results(self, problem, results, params):
-        """Called by main with the finished runs (params = algo_page.last_params)."""
+    def set_results(self, problem, results, params, known_optimum=None, instance_name="custom"):
+        """Called by main with the finished runs (params = algo_page.last_params).
+        known_optimum / instance_name come from the Instance page."""
         self.problem, self.results, self.params = problem, results, params
+        self.known_optimum, self.instance_name = known_optimum, instance_name
         self.repeated = {}
         self._update_repeat_text()
-        self.rows = build_rows(results, params)
+        self.rows = build_rows(results, params, known_optimum)
 
         self.tree.delete(*self.tree.get_children())
         for r in self.rows:
@@ -79,13 +86,16 @@ class CompareFrame(ttk.Frame):
                 r["algorithm"],
                 "-" if r["makespan"] is None else r["makespan"],
                 "-" if r["gap"] is None else f"{r['gap']:.1f}",
+                "-" if r["gap_optimal"] is None else f"{r['gap_optimal']:.1f}",   # ADDED
                 "-" if r["runtime"] is None else f"{r['runtime']:.2f} s",
                 "-" if r["evaluations"] is None else f"{r['evaluations']:,}"))
 
         histories = {name: r["history"] for name, r in results.items() if r.get("history")}
         draw_convergence(self.ax, histories)
         self.canvas.draw_idle()
-        self.status.set(f"Instance: {len(problem.jobs)} jobs, {len(problem.machines)} machines")
+        optimum_text = f"known optimum: {known_optimum}" if known_optimum else "optimum unknown"
+        self.status.set(f"Instance {instance_name}: {len(problem.jobs)} jobs, "
+                        f"{len(problem.machines)} machines, {optimum_text}")
 
     def _update_repeat_text(self):
         if not self.repeated:
@@ -174,3 +184,30 @@ class CompareFrame(ttk.Frame):
         canvas = FigureCanvasTkAgg(fig, master=window)
         canvas.get_tk_widget().pack(fill="both", expand=True)
         canvas.draw()
+
+    # ADDED: "Show chart" button: makespan vs the optimum + gap to the optimum, per problem
+    def show_chart(self):
+        if not self.rows:
+            messagebox.showinfo("Chart", "There are no results to show yet.")
+            return
+        window = tk.Toplevel(self)
+        window.title(f"Comparison charts - {self.instance_name}")
+        window.geometry("1000x560")
+        fig = Figure(figsize=(10, 5.2), dpi=100, layout="tight")
+        values = {r["algorithm"]: r["makespan"] for r in self.rows if r["makespan"] is not None}
+        left, right = fig.subplots(1, 2)
+        draw_makespan_bars(left, values, self.known_optimum)    # makespan + red optimum line
+        draw_gap_bars(right, values, self.known_optimum)        # gap in %
+        bar = ttk.Frame(window)
+        bar.pack(side="bottom", fill="x", pady=4)
+        ttk.Button(bar, text="Save as PNG", command=lambda: self._save_figure(fig)).pack()
+        canvas = FigureCanvasTkAgg(fig, master=window)
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+        canvas.draw()
+
+    def _save_figure(self, fig):
+        path = filedialog.asksaveasfilename(defaultextension=".png",
+                                            filetypes=[("PNG image", "*.png")])
+        if path:
+            fig.savefig(path, dpi=150)
+            self.status.set(f"Saved {path}")

@@ -51,6 +51,7 @@ def _run_genetic(cls, problem, params, progress_cb, stop_event, **extra_args):
                  mutation_rate=params["mutation_rate"],
                  selection_method=params.get("selection", "Tournament").lower(),
                  crossover_method=CROSSOVER_METHODS[params.get("crossover", "POX")],   # ADDED
+                 random_seed=params.get("random_seed"),   # ADDED: None = random every run
                  on_generation=on_generation,
                  should_stop=stop_event.is_set,
                  **extra_args)

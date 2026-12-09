@@ -22,8 +22,10 @@ def reference_makespan(results, params):
     return min(found)
 
 
-def build_rows(results, params):
-    """One dict per algorithm: algorithm, makespan, gap (%), runtime (s), evaluations."""
+def build_rows(results, params, known_optimum=None):
+    """One dict per algorithm: algorithm, makespan, gap (%), gap_optimal (%), runtime (s),
+    evaluations. gap = distance to the best result found in this run; gap_optimal = distance
+    to the known optimum of the instance (None if the optimum is not known)."""
     reference = reference_makespan(results, params)
     rows = []
     for name, r in results.items():
@@ -31,7 +33,11 @@ def build_rows(results, params):
         gap = None
         if makespan is not None and reference:
             gap = (makespan - reference) / reference * 100
+        gap_optimal = None
+        if makespan is not None and known_optimum:
+            gap_optimal = (makespan - known_optimum) / known_optimum * 100
         rows.append({"algorithm": name, "makespan": makespan, "gap": gap,
+                     "gap_optimal": gap_optimal,
                      "runtime": r.get("runtime"),
                      # for Backtracking the work counter is the number of states visited
                      "evaluations": r.get("evaluations", r.get("visited_states"))})
@@ -45,7 +51,10 @@ def repeat_runs(runner, problem, params, n, stop_event, on_progress=None):
     for k in range(n):
         if stop_event.is_set():
             break
-        result = runner(problem, params, lambda current, total: None, stop_event)
+        run_params = dict(params)
+        if params.get("random_seed") is not None:       # fixed seed: a different, repeatable seed per run
+            run_params["random_seed"] = params["random_seed"] + k
+        result = runner(problem, run_params, lambda current, total: None, stop_event)
         if result is None or result.get("stopped"):
             break
         if result.get("makespan") is not None:
@@ -71,9 +80,11 @@ def export_csv(path, rows, repeated=None):
 
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["Algorithm", "Makespan", "Gap %", "Runtime (s)", "Evaluations"])
+        w.writerow(["Algorithm", "Makespan", "Gap vs best found %", "Gap vs optimum %",
+                    "Runtime (s)", "Evaluations"])
         for r in rows:
             w.writerow([r["algorithm"], r["makespan"], num(r["gap"], 2),
+                        num(r.get("gap_optimal"), 2),
                         num(r["runtime"], 3), r["evaluations"]])
         if repeated:
             w.writerow([])

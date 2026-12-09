@@ -21,7 +21,9 @@ compare_page = CompareFrame(tabs, runners=RUNNERS)
 
 def go_to_results(results):        # runs when the Algorithms page finishes
     results_page.set_results(algo_page.problem, results)
-    compare_page.set_results(algo_page.problem, results, algo_page.last_params)
+    compare_page.set_results(algo_page.problem, results, algo_page.last_params,
+                             known_optimum=instance_page.get_known_optimum(),   # ADDED
+                             instance_name=instance_page.instance_name)          # ADDED
     tabs.select(2)                 # switch to the third tab
 
 
