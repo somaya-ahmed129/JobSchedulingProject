@@ -47,6 +47,7 @@ class AlgorithmsPage(ttk.Frame):
             "ma_cxmut": tk.StringVar(value="0.9 / 0.05"),
             "ma_steps": tk.StringVar(value="20"),
             "ma_pct": tk.StringVar(value="20"),
+            "seed": tk.StringVar(value=""),                  # ADDED: empty = random every run
         }
         self.status = tk.StringVar(value="Ready.")
         self.percent = tk.StringVar(value="0%")
@@ -86,6 +87,13 @@ class AlgorithmsPage(ttk.Frame):
         self._entry(box, "Crossover / Mutation", "ma_cxmut")
         self._entry(box, "Local search steps", "ma_steps")
         self._entry(box, "Apply to (%)", "ma_pct")
+
+        seed_row = ttk.Frame(self)           # ADDED: random seed for GA / MA
+        seed_row.pack(fill="x", pady=(10, 0))
+        ttk.Label(seed_row, text="Random seed (GA / MA):").pack(side="left")
+        ttk.Entry(seed_row, textvariable=self.v["seed"], width=8).pack(side="left", padx=6)
+        ttk.Label(seed_row, text="empty = random every run, a number = same result every run",
+                  foreground="#555").pack(side="left")
 
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(10, 0))
@@ -135,6 +143,14 @@ class AlgorithmsPage(ttk.Frame):
                               else f"{label} must be at least {lo}.")
             return x
 
+        seed = None                          # ADDED: empty = random every run
+        seed_text = self.v["seed"].get().strip()
+        if seed_text:
+            try:
+                seed = int(seed_text)
+            except ValueError:
+                errors.append("Random seed must be a whole number (or empty).")
+
         selected = {}
         if self.enabled["Backtracking"].get():
             max_states = None                      # empty = no limit
@@ -149,6 +165,7 @@ class AlgorithmsPage(ttk.Frame):
                 "mutation_rate": num("ga_mut", "GA mutation rate", float, 0, 1),
                 "selection": self.v["ga_sel"].get(),
                 "crossover": self.v["ga_cxm"].get(),          # ADDED
+                "random_seed": seed,                          # ADDED
             }
         if self.enabled["Memetic Algorithm"].get():
             cx = mut = None
@@ -166,6 +183,7 @@ class AlgorithmsPage(ttk.Frame):
                 "mutation_rate": mut,
                 "local_search_steps": num("ma_steps", "MA local search steps", int, 1),
                 "local_search_percent": num("ma_pct", "MA apply to (%)", float, 0, 100),
+                "random_seed": seed,                          # ADDED
             }
         if not selected:
             errors.append("Tick at least one algorithm.")
