@@ -42,6 +42,8 @@ class AlgorithmsPage(ttk.Frame):
             "ga_mut": tk.StringVar(value="0.05"),
             "ga_sel": tk.StringVar(value="Tournament"),
             "ga_cxm": tk.StringVar(value="POX"),             # ADDED
+            "ma_sel": tk.StringVar(value="Tournament"),      # ADDED: MA selection (was fixed)
+            "ma_cxm": tk.StringVar(value="POX"),             # ADDED: MA crossover type (was fixed)
             "ma_pop": tk.StringVar(value="100"),
             "ma_gen": tk.StringVar(value="100"),
             "ma_cxmut": tk.StringVar(value="0.9 / 0.05"),
@@ -85,6 +87,14 @@ class AlgorithmsPage(ttk.Frame):
         self._entry(box, "Population", "ma_pop")
         self._entry(box, "Generations", "ma_gen")
         self._entry(box, "Crossover / Mutation", "ma_cxmut")
+        # ADDED: the MA now has its own Crossover type and Selection, like the GA.
+        # Before this the MA always used POX + Tournament, whatever the GA dropdowns said.
+        self._combo(box, "Crossover type", "ma_cxm", CROSSOVER_TYPES)
+        f = ttk.Frame(box)
+        f.pack(fill="x", pady=3)
+        ttk.Label(f, text="Selection").pack(side="left")
+        ttk.Combobox(f, textvariable=self.v["ma_sel"], state="readonly", width=10,
+                     values=["Tournament", "Roulette"]).pack(side="right")
         self._entry(box, "Local search steps", "ma_steps")
         self._entry(box, "Apply to (%)", "ma_pct")
 
@@ -181,6 +191,8 @@ class AlgorithmsPage(ttk.Frame):
                 "generations": num("ma_gen", "MA generations", int, 1),
                 "crossover_rate": cx,
                 "mutation_rate": mut,
+                "selection": self.v["ma_sel"].get(),          # ADDED
+                "crossover": self.v["ma_cxm"].get(),          # ADDED
                 "local_search_steps": num("ma_steps", "MA local search steps", int, 1),
                 "local_search_percent": num("ma_pct", "MA apply to (%)", float, 0, 100),
                 "random_seed": seed,                          # ADDED
