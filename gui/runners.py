@@ -1,17 +1,4 @@
-"""Connects the Algorithms page to the real solvers in algorithms/.
 
-main gives the page:  AlgorithmsPage(parent, runners=RUNNERS, on_done=...)
-Each runner turns the page's params into the solver's constructor arguments, runs
-solve(), and returns a result dict (shape below is a proposal: agree on it with the
-people building the Results and Compare pages).
-
-How Stop works:
-  GA / MA : the solver has a should_stop hook (checked after every generation). When the
-            user presses Stop the solver leaves its loop and returns its best-so-far
-            (result["stopped"] is True).
-  Backtracking : the solver has no hook, so Stop only prevents the next algorithm from
-            starting. Use Max states to keep it short.
-"""
 import time
 
 from algorithms.backtracking import BacktrackingSolver   # file name assumed

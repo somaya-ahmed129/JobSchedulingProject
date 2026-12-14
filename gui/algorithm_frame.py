@@ -1,17 +1,4 @@
-"""Algorithms page (tab 2): choose the algorithms, set their parameters, press Run.
 
-This page does NOT import any algorithm. The main program gives it a dict of runners:
-    runners = {"Backtracking": f1, "Genetic Algorithm": f2, "Memetic Algorithm": f3}
-and every runner must have the same signature:
-    runner(problem, params, progress_cb, stop_event) -> result
-        problem      : models.problem.Problem (from the Instance page)
-        params       : dict of this page's values (keys listed in _collect below)
-        progress_cb  : call progress_cb(current, total) now and then (generation 124 of 200)
-        stop_event   : threading.Event; set when the user presses Stop (runners.py checks it)
-    A runner returns None if it was stopped before it had a result; the page just skips it.
-Each runner runs in a separate thread, so the window never freezes.
-When everything finishes, on_done(results) is called with {algorithm name: result}.
-"""
 import queue
 import threading
 import tkinter as tk
@@ -137,7 +124,7 @@ class AlgorithmsPage(ttk.Frame):
         ttk.Combobox(f, textvariable=self.v[key], state="readonly", width=10,
                      values=values).pack(side="right")
 
-    # ---------- read + check the parameters ----------
+   
     def _collect(self):
         """Returns ({algorithm name: params dict} for the ticked algorithms, errors)."""
         errors = []
@@ -201,7 +188,7 @@ class AlgorithmsPage(ttk.Frame):
             errors.append("Tick at least one algorithm.")
         return selected, errors
 
-    # ---------- run / stop ----------
+    
     def run(self):
         if self.worker and self.worker.is_alive():
             return

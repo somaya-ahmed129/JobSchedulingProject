@@ -12,17 +12,10 @@ from evaluation.validator import validate_schedule
 class BacktrackingSolver:
     problem: Problem
     max_states: int | None = None
-    # ADDED: the GUI passes a function that returns True when the user pressed Stop
+   
     should_stop: Callable[[], bool] | None = None
-    # ADDED: "makespan" or "resource_utilisation". If None, problem.objective is used
-    # (the same setting the GA and MA read), so the GUI needs no change.
     objective: str | None = None
-    # ADDED (improvement 1): prune a branch when a lower bound on the final makespan
-    # already shows it cannot beat the best schedule found so far.
     use_lower_bound: bool = True
-    # ADDED (improvement 2): try the job whose next operation finishes earliest first.
-    # The first dive into the tree is then a good greedy schedule, which gives a strong
-    # best-so-far value early and makes the pruning much more effective.
     order_branches: bool = True
 
     best_makespan: int | None = field(default=None, init=False)
@@ -39,22 +32,13 @@ class BacktrackingSolver:
     _total_capacity: int = field(default=0, init=False, repr=False)
     _objective_used: str = field(default="makespan", init=False, repr=False)
 
-    # ADDED: one number that gets worse (bigger) whenever the makespan gets bigger.
-    #   makespan objective:     cost = makespan
-    #   utilisation objective:  cost = -utilisation = -(total work) / (makespan * capacity)
-    # Since a partial schedule's makespan can only grow as operations are added,
-    # its cost can only grow too, so pruning with the cost is as safe as pruning
-    # with the makespan.
+    
     def _cost(self, makespan: int) -> float:
         if self._objective_used == "makespan":
             return makespan
         return -self._total_work / (max(makespan, 1) * self._total_capacity)
 
-    # ADDED: lower bound on the makespan of any complete schedule that extends the
-    # current partial one. Two valid bounds, the larger one is used:
-    #  - job bound: a job cannot finish before (its ready time + its remaining work);
-    #  - machine bound: the remaining work on a machine, divided by its capacity, must
-    #    fit after the earliest moment any of those operations could possibly start.
+    
     def _lower_bound(self, jobs, job_indices, job_ready_time, current_max_end) -> int:
         lb = current_max_end
         machine_start: dict[str, int] = {}
@@ -126,7 +110,7 @@ class BacktrackingSolver:
         self.stopped = False  # ADDED
 
         jobs: list[Job] = self.problem.jobs
-        # ADDED: numbers needed by the utilisation objective
+       
         self._total_work = sum(op.duration for job in jobs for op in job.operations)
         self._total_capacity = sum(
             self.problem.machine_capacities[m] for m in self.problem.machines
@@ -150,7 +134,7 @@ class BacktrackingSolver:
                 stop_search = True
                 return
 
-            # ADDED: Stop button. Leave the search; the best-so-far is kept.
+          
             if self.should_stop is not None and self.should_stop():
                 stop_search = True
                 self.stopped = True
@@ -158,12 +142,12 @@ class BacktrackingSolver:
 
             self.visited_states += 1
 
-            # MODIFIED: compare costs instead of makespans (same thing for the makespan objective)
+            
             if self.best_cost is not None and self._cost(current_max_end) >= self.best_cost:
                 self.pruned_branches += 1
                 return
 
-            # ADDED: lower-bound pruning
+           
             if (
                 self.use_lower_bound
                 and self.best_cost is not None
@@ -198,7 +182,7 @@ class BacktrackingSolver:
                 )
                 candidates.append((start + op.duration, j_idx, op_idx, op, start))
 
-            # ADDED: earliest finishing operation first (ties keep the job order)
+           
             if self.order_branches:
                 candidates.sort(key=lambda c: (c[0], c[1]))
 
@@ -209,7 +193,7 @@ class BacktrackingSolver:
                 machine = op.machine_id
                 new_max_end = max(current_max_end, end)
 
-                # MODIFIED: cost-based pruning
+                
                 if self.best_cost is not None and self._cost(new_max_end) >= self.best_cost:
                     self.pruned_branches += 1
                     continue

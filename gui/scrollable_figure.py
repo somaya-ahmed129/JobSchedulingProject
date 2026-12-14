@@ -1,15 +1,4 @@
-"""A matplotlib figure inside a horizontally scrollable area.
 
-If the chart is wider than the window, it keeps its natural size and a scrollbar
-appears underneath (the mouse wheel scrolls it sideways too). If it fits, there is
-no scrollbar and the chart simply fills the area.
-
-    chart = ScrollableFigure(parent)
-    chart.pack(fill="both", expand=True)
-    ax = chart.fig.add_subplot(111)          # draw on chart.fig as usual
-    chart.set_content_width(pixels)          # wanted width; 0 = just fit the window
-    chart.draw()
-"""
 import tkinter as tk
 from tkinter import ttk
 

@@ -1,10 +1,4 @@
-"""Results page (tab 3): shows one algorithm's schedule as a Gantt chart plus its numbers.
 
-main calls  set_results(problem, results)  when the Algorithms page finishes:
-    problem : models.problem.Problem
-    results : {algorithm name: result dict from gui/runners.py}
-Used keys of a result: schedule, makespan, runtime, is_valid, stopped (optional).
-"""
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 

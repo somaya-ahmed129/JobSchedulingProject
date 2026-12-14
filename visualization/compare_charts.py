@@ -1,9 +1,4 @@
-"""The two charts of the Compare page, for ONE instance (the one that was just run).
 
-values  = {algorithm name: makespan}      optimum = known optimum of the instance, or None
-If the optimum is unknown, the best makespan of the three algorithms is used instead
-(the chart title says so).
-"""
 from visualization.gantt_chart import draw_message
 
 COLORS = {"Backtracking": "#5aa469", "Genetic Algorithm": "#3b6ea5", "Memetic Algorithm": "#d1722b"}
