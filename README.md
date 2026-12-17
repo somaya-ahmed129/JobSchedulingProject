@@ -149,7 +149,9 @@ The classic job-shop benchmarks in `instances/` (`ft06`, `ft10`, `la01`, `la06`,
 
 | Member | Role |
 |---|---|
-| | |
-| | |
-| | |
-| | |
+| Somaya Ahmed Farouk Hassan | GUI and report |
+| Salma Mohamed Fatouh | GUI and report |
+| Ebtesam AbdElGawad Mohammad | Genetic Algorithm |
+| Mohammad Emad Hanafy | Models & Backtracking Algorithm |
+| Jana Aladdin Ahmad | Memetic Algorithm |
+| Mohab Mahmoud Ramadan | Models & Backtracking Algorithm |
