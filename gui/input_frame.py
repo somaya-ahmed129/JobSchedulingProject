@@ -435,12 +435,12 @@ class InstancePage(ttk.Frame):
         return problem, []
 
     def get_known_optimum(self):
-        """ADDED: the Known optimum field as an int, or None if empty / not valid."""
+       
         text = self.optimum_var.get().strip()
         return int(text) if text.isdigit() and int(text) > 0 else None
 
     def _forget_optimum(self):
-        """ADDED: the jobs were edited, so the known optimum no longer applies."""
+       
         self.optimum_var.set("")
         self.instance_name = "custom"
 
@@ -461,7 +461,7 @@ class InstancePage(ttk.Frame):
             self.on_next(problem)
 
 
-if __name__ == "__main__":  # run alone from the project root: python -m gui.instance_page
+if __name__ == "__main__": 
     root = tk.Tk()
     root.title("Job Scheduling Solver")
     root.geometry("760x520")

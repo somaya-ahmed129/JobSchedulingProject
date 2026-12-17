@@ -8,7 +8,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from evaluation.evaluator import (REPEATS, SHORT, STOCHASTIC, build_rows, export_csv,
                                   repeat_runs, summarize)
-from visualization.compare_charts import draw_gap_bars, draw_makespan_bars      # ADDED
+from visualization.compare_charts import draw_gap_bars, draw_makespan_bars      
 from visualization.convergence_chart import draw_convergence
 from visualization.gantt_chart import draw_side_by_side
 
@@ -21,10 +21,10 @@ class CompareFrame(ttk.Frame):
         self.results = {}
         self.params = {}
         self.rows = []
-        self.known_optimum = None       # ADDED: known optimum makespan of the instance (or None)
-        self.instance_name = "custom"   # ADDED: shown in the title of the chart window
-        self.repeated = {}              # {algorithm name: statistics dict}
-        self.queue = queue.Queue()      # messages from the worker thread
+        self.known_optimum = None      
+        self.instance_name = "custom"   
+        self.repeated = {}              
+        self.queue = queue.Queue()      
         self.stop_event = threading.Event()
         self.worker = None
         self.repeat_text = tk.StringVar()
@@ -36,7 +36,7 @@ class CompareFrame(ttk.Frame):
     def _build(self):
         ttk.Style().configure("Bold.TLabel", font=("Segoe UI", 9, "bold"))
 
-        # bottom parts first, so the middle part never squeezes them out
+       
         ttk.Label(self, textvariable=self.status).pack(side="bottom", anchor="w", pady=(6, 0))
         bar = ttk.Frame(self)
         bar.pack(side="bottom", fill="x", pady=(6, 0))

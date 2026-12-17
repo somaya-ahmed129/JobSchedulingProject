@@ -29,11 +29,10 @@ class GeneticAlgorithm:
 
     on_generation: Callable[[int, int, float], None] | None = None
 
-    # ADDED: "tournament" (the original behaviour) or "roulette"
     selection_method: str = "tournament"
-    # ADDED: the GUI passes a function that returns True when the user pressed Stop
+   
     should_stop: Callable[[], bool] | None = None
-    # ADDED: crossover type: "pox" (the original one), "ppx" or "two_point"
+   
     crossover_method: str = "pox"
 
     best_chromosome: Chromosome = field(default_factory=list, init=False)
@@ -45,7 +44,6 @@ class GeneticAlgorithm:
     evaluations: int = field(default=0, init=False)
     runtime: float = field(default=0.0, init=False)
     is_valid: bool = field(default=False, init=False)
-    # ADDED: True if the run ended early because of Stop (the best-so-far is still returned)
     stopped: bool = field(default=False, init=False)
 
     def __post_init__(self) -> None:
@@ -61,10 +59,10 @@ class GeneticAlgorithm:
             raise ValueError("Tournament size must be between 1 and population size.")
         if not 0 <= self.elitism_count < self.population_size:
             raise ValueError("Invalid elitism count.")
-        # ADDED: check the new selection_method option
+        
         if self.selection_method not in ("tournament", "roulette"):
             raise ValueError("Selection method must be 'tournament' or 'roulette'.")
-        # ADDED: check the new crossover_method option
+     
         if self.crossover_method not in ("pox", "ppx", "two_point"):
             raise ValueError("Crossover method must be 'pox', 'ppx' or 'two_point'.")
         self.rng = random.Random(self.random_seed)
@@ -82,23 +80,20 @@ class GeneticAlgorithm:
         return [self.create_individual() for _ in range(self.population_size)]
 
 
-    # MODIFIED: selection() now picks tournament or roulette according to selection_method
+  
     def selection(self, population: list[Individual]) -> Individual:
         if self.selection_method == "roulette":
             return self.roulette_selection(population)
         candidates = self.rng.sample(population, self.tournament_size)
         return max(candidates, key=lambda ind: ind.fitness)
 
-    # ADDED: roulette wheel. Chance of being picked grows with fitness.
-    # Fitness is shifted by the lowest one so the weights are never negative
-    # (the worst individual gets almost no chance; if all are equal, it is uniform).
+   
     def roulette_selection(self, population: list[Individual]) -> Individual:
         lowest = min(ind.fitness for ind in population)
         weights = [ind.fitness - lowest + 1e-9 for ind in population]
         return self.rng.choices(population, weights=weights, k=1)[0]
 
-    # MODIFIED: crossover() now uses the method chosen in crossover_method.
-    # The rate check is the same as before and applies to every method.
+    
     def crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
 
         num_jobs = len(self.problem.jobs)
@@ -111,8 +106,7 @@ class GeneticAlgorithm:
             return self.two_point_crossover(parent1, parent2)
         return self.pox_crossover(parent1, parent2)
 
-    # POX (Precedence Operation Crossover): the ORIGINAL crossover code, unchanged.
-    # Some jobs keep their positions from parent1; the rest are filled in parent2's order.
+   
     def pox_crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
 
         num_jobs = len(self.problem.jobs)
@@ -120,10 +114,7 @@ class GeneticAlgorithm:
         filler = iter(g for g in parent2 if g not in kept_jobs)
         return [g if g in kept_jobs else next(filler) for g in parent1]
 
-    # ADDED: PPX (Precedence Preservative Crossover). The child is built one gene at a time:
-    # a coin decides which parent gives its first unused gene, and the same job's first
-    # unused gene is removed from the other parent. Each parent's relative order is kept,
-    # and the child always has every job the right number of times.
+ 
     def ppx_crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
         queues = [parent1.copy(), parent2.copy()]
         child = []
@@ -134,10 +125,7 @@ class GeneticAlgorithm:
             child.append(gene)
         return child
 
-    # ADDED: two-point crossover with repair. The slice between two cut points is taken
-    # from parent2, the rest from parent1. That can give some jobs too many genes and
-    # others too few, so the extra genes outside the slice (left to right) are replaced
-    # by the missing ones (in random order).
+    
     def two_point_crossover(self, parent1: Chromosome, parent2: Chromosome) -> Chromosome:
         n = len(parent1)
         i, j = sorted(self.rng.sample(range(n), 2))
@@ -147,14 +135,14 @@ class GeneticAlgorithm:
         counts = Counter(child)
         missing = []
         for gene in required:
-            missing += [gene] * (required[gene] - counts[gene])   # nothing if not missing
+            missing += [gene] * (required[gene] - counts[gene])   
         self.rng.shuffle(missing)
 
         for idx in list(range(0, i)) + list(range(j + 1, n)):
             if not missing:
                 break
             gene = child[idx]
-            if counts[gene] > required[gene]:                      # this gene is in excess
+            if counts[gene] > required[gene]:                      
                 counts[gene] -= 1
                 replacement = missing.pop()
                 child[idx] = replacement
@@ -203,7 +191,7 @@ class GeneticAlgorithm:
         self.evaluations = 0
         self.runtime = 0.0
         self.is_valid = False
-        self.stopped = False  # ADDED
+        self.stopped = False  
 
         try:
             population = self.initialize_population()
@@ -233,7 +221,7 @@ class GeneticAlgorithm:
 
                 self.record(generation, population, best)
 
-                # ADDED: Stop button. Leave the loop; the best-so-far is saved below as usual.
+               
                 if self.should_stop is not None and self.should_stop():
                     self.stopped = True
                     break

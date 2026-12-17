@@ -5,8 +5,7 @@ from tkinter import ttk
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
-MAX_WIDTH = 20000       # pixels; keeps the image from getting too big for memory
-
+MAX_WIDTH = 20000      
 
 class ScrollableFigure(ttk.Frame):
     def __init__(self, parent, dpi=100):
@@ -31,7 +30,7 @@ class ScrollableFigure(ttk.Frame):
             w.bind("<MouseWheel>", self._wheel)
 
     def set_content_width(self, pixels):
-        """Wanted chart width in pixels (0 = just fit the window)."""
+       
         self.content_width = min(int(pixels), MAX_WIDTH)
         self._layout()
 
@@ -45,7 +44,7 @@ class ScrollableFigure(ttk.Frame):
         self.area.itemconfigure(self.window_id, width=width, height=view_h)
         self.area.configure(scrollregion=(0, 0, width, view_h))
         if width > view_w:
-            self.hbar.grid()                 # chart is wider than the window: show scrollbar
+            self.hbar.grid()                 
         else:
             self.hbar.grid_remove()
             self.area.xview_moveto(0)

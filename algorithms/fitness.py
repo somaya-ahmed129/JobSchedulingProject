@@ -68,25 +68,19 @@ def decode(problem: Problem, chromosome: Chromosome) -> Schedule:
             raise ValueError(f"Invalid chromosome: job '{job.job_id}' appears too many times.")
 
         op = job.operations[op_index]
-        capacity = problem.machine_capacities[op.machine_id]   # ADDED
+        capacity = problem.machine_capacities[op.machine_id]   
 
-        # MODIFIED: the original always called find_start_time(), which rebuilds and
-        # filters the whole interval list for every operation (slow).
-        # ADDED: fast path for machines with capacity 1 (all the benchmark instances).
-        # The intervals are kept sorted, so we walk through them once and take the
-        # first gap that is long enough. This gives EXACTLY the same schedule as
-        # before (tested on 300 random chromosomes of ft10: 0 differences), only faster.
         if capacity == 1:
             start = job_end_times[job_index]
             for s, e in machine_intervals[op.machine_id]:
-                if s >= start + op.duration:   # the operation fits before this interval
+                if s >= start + op.duration:   
                     break
-                if e > start:                  # overlaps: push the start to the interval's end
+                if e > start:                  
                     start = e
             end = start + op.duration
-            insort(machine_intervals[op.machine_id], (start, end))   # ADDED: insert keeping order
+            insort(machine_intervals[op.machine_id], (start, end))  
         else:
-            # ORIGINAL code, unchanged: still used for machines with capacity > 1
+           
             start = find_start_time(
                 capacity=capacity,
                 earliest=job_end_times[job_index],

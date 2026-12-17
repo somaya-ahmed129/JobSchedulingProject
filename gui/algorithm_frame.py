@@ -5,38 +5,38 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 ALGOS = ("Backtracking", "Genetic Algorithm", "Memetic Algorithm")
-CROSSOVER_TYPES = ["POX", "PPX", "Two-point"]   # ADDED: choices of the GA Crossover type dropdown
+CROSSOVER_TYPES = ["POX", "PPX", "Two-point"]  
 
 
 class AlgorithmsPage(ttk.Frame):
     def __init__(self, parent, runners=None, on_done=None):
         super().__init__(parent, padding=10)
-        self.runners = runners or {}    # {algorithm name: runner function}
-        self.on_done = on_done          # called with {name: result} when the run ends
-        self.problem = None             # set by set_problem() when the user leaves tab 1
-        self.queue = queue.Queue()      # messages from the worker thread to the GUI
+        self.runners = runners or {}    
+        self.on_done = on_done          
+        self.problem = None             
+        self.queue = queue.Queue()      
         self.stop_event = threading.Event()
         self.worker = None
-        self.last_params = {}           # ADDED: params of the last run (the Compare page needs them)
-        self._total = 1                 # number of selected algorithms in the current run
+        self.last_params = {}           
+        self._total = 1               
         self._errors = []
         self.enabled = {n: tk.BooleanVar(value=True) for n in ALGOS}
-        self.v = {                      # every entry/checkbox value on the page
-            "bt_max": tk.StringVar(value="100000"),   # empty = no limit
+        self.v = {                      
+            "bt_max": tk.StringVar(value="100000"),   
             "ga_pop": tk.StringVar(value="100"),
             "ga_gen": tk.StringVar(value="200"),
             "ga_cx": tk.StringVar(value="0.9"),
             "ga_mut": tk.StringVar(value="0.05"),
             "ga_sel": tk.StringVar(value="Tournament"),
-            "ga_cxm": tk.StringVar(value="POX"),             # ADDED
-            "ma_sel": tk.StringVar(value="Tournament"),      # ADDED: MA selection (was fixed)
-            "ma_cxm": tk.StringVar(value="POX"),             # ADDED: MA crossover type (was fixed)
+            "ga_cxm": tk.StringVar(value="POX"),             
+            "ma_sel": tk.StringVar(value="Tournament"),      
+            "ma_cxm": tk.StringVar(value="POX"),             
             "ma_pop": tk.StringVar(value="100"),
             "ma_gen": tk.StringVar(value="100"),
             "ma_cxmut": tk.StringVar(value="0.9 / 0.05"),
             "ma_steps": tk.StringVar(value="20"),
             "ma_pct": tk.StringVar(value="20"),
-            "seed": tk.StringVar(value=""),                  # ADDED: empty = random every run
+            "seed": tk.StringVar(value=""),                  
         }
         self.status = tk.StringVar(value="Ready.")
         self.percent = tk.StringVar(value="0%")
@@ -46,7 +46,7 @@ class AlgorithmsPage(ttk.Frame):
         """Called by main when the Instance page sends a validated Problem."""
         self.problem = problem
 
-    # ---------- layout ----------
+    # layout 
     def _build(self):
         style = ttk.Style()
         style.configure("Bold.TCheckbutton", font=("Segoe UI", 10, "bold"))
@@ -126,7 +126,7 @@ class AlgorithmsPage(ttk.Frame):
 
    
     def _collect(self):
-        """Returns ({algorithm name: params dict} for the ticked algorithms, errors)."""
+       
         errors = []
 
         def num(key, label, cast, lo, hi=None):
@@ -218,7 +218,7 @@ class AlgorithmsPage(ttk.Frame):
         self.status.set("Stopping...")
 
     def _work(self, selected):
-        """Runs in the worker thread. Never touch Tk widgets here, only the queue."""
+      
         results = {}
         for i, (name, params) in enumerate(selected.items()):
             if self.stop_event.is_set():
@@ -237,7 +237,7 @@ class AlgorithmsPage(ttk.Frame):
         self.queue.put(("finished", results, self.stop_event.is_set()))
 
     def _poll(self):
-        """Runs in the GUI thread: reads the worker's messages and updates the widgets."""
+      
         try:
             while True:
                 msg = self.queue.get_nowait()
@@ -272,14 +272,14 @@ class AlgorithmsPage(ttk.Frame):
         self.stop_btn.config(state="normal" if running else "disabled")
 
 
-if __name__ == "__main__":  # test alone from the project root: python -m gui.algorithms_page
+if __name__ == "__main__":  
     import time
     from models.job import Job
     from models.operation import Operation
     from models.problem import Problem
 
     def fake_runner(problem, params, progress_cb, stop_event):
-        """Stand-in for a real algorithm: just counts to 100."""
+        
         for step in range(1, 101):
             if stop_event.is_set():
                 break

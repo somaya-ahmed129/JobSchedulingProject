@@ -23,11 +23,8 @@ class BacktrackingSolver:
     visited_states: int = field(default=0, init=False)
     pruned_branches: int = field(default=0, init=False)
     is_valid: bool = field(default=False, init=False)
-    # ADDED: True if the search ended early because of Stop (best-so-far is still returned)
     stopped: bool = field(default=False, init=False)
-    # ADDED: cost of the best schedule (lower is better, see _cost)
     best_cost: float | None = field(default=None, init=False)
-    # ADDED: fixed numbers of the instance, used by the utilisation objective
     _total_work: int = field(default=0, init=False, repr=False)
     _total_capacity: int = field(default=0, init=False, repr=False)
     _objective_used: str = field(default="makespan", init=False, repr=False)
@@ -96,18 +93,18 @@ class BacktrackingSolver:
             candidate = min(future_ends) if future_ends else candidate + 1
 
     def solve(self) -> list[tuple[Operation, int, int]]:
-        # ADDED: choose and check the objective
+       
         self._objective_used = self.objective or self.problem.objective
         if self._objective_used not in ("makespan", "resource_utilisation"):
             raise ValueError(f"Unknown objective: {self._objective_used}")
 
         self.best_makespan = None
-        self.best_cost = None  # ADDED
+        self.best_cost = None  
         self.best_schedule = []
         self.visited_states = 0
         self.pruned_branches = 0
         self.is_valid = False
-        self.stopped = False  # ADDED
+        self.stopped = False  
 
         jobs: list[Job] = self.problem.jobs
        
@@ -167,7 +164,7 @@ class BacktrackingSolver:
                     self.best_schedule = list(current_schedule)
                 return
 
-            # MODIFIED: first work out, for every job, where its next operation would go
+           
             candidates = []
             for j_idx, job in enumerate(jobs):
                 op_idx = job_indices[j_idx]

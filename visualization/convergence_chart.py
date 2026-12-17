@@ -8,7 +8,7 @@ STYLES = {"Genetic Algorithm": ("#e8453c", "-", "GA"),
 
 
 def draw_convergence(ax, histories):
-    """histories: {algorithm name: [best makespan of generation 0, 1, 2, ...]}"""
+    
     if not histories:
         draw_message(ax, "No convergence data\n(only GA and MA record it)")
         return
